@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>纖體食驗室 - FB貼文監控儀表板</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+.header { background: linear-gradient(135deg, #1e3a5f, #2d1b69); padding: 24px 32px; border-bottom: 2px solid #334155; }
+.header h1 { font-size: 24px; color: #f8fafc; }
+.header p { color: #94a3b8; margin-top: 4px; font-size: 14px; }
+.stats-bar { display: flex; gap: 16px; padding: 20px 32px; background: #1e293b; flex-wrap: wrap; }
+.stat-card { background: #334155; border-radius: 12px; padding: 16px 24px; flex: 1; min-width: 140px; text-align: center; }
+.stat-card .num { font-size: 32px; font-weight: 700; }
+.stat-card .label { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+.num.green { color: #4ade80; }
+.num.yellow { color: #facc15; }
+.num.red { color: #f87171; }
+.num.blue { color: #60a5fa; }
+.num.purple { color: #c084fc; }
+.controls { padding: 16px 32px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.filter-btn { padding: 8px 16px; border-radius: 20px; border: 1px solid #475569; background: transparent; color: #94a3b8; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+.filter-btn:hover, .filter-btn.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+.search-box { padding: 8px 16px; border-radius: 20px; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; font-size: 13px; width: 220px; }
+.table-wrap { padding: 0 32px 32px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 12px; overflow: hidden; }
+thead th { background: #334155; padding: 12px 16px; text-align: left; font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; position: sticky; top: 0; }
+tbody td { padding: 12px 16px; border-bottom: 1px solid #293548; font-size: 14px; }
+tbody tr:hover { background: #293548; }
+tbody tr:last-child td { border-bottom: none; }
+.status-badge { padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; display: inline-block; }
+.status-published { background: #065f46; color: #6ee7b7; }
+.status-pending { background: #713f12; color: #fde047; }
+.status-rejected { background: #7f1d1d; color: #fca5a5; }
+.status-unknown { background: #374151; color: #9ca3af; }
+.group-link { color: #60a5fa; text-decoration: none; }
+.group-link:hover { text-decoration: underline; }
+.region-tag { padding: 2px 8px; border-radius: 8px; font-size: 11px; background: #1e3a5f; color: #93c5fd; }
+.members { color: #c084fc; font-weight: 600; }
+.timestamp { color: #64748b; font-size: 12px; }
+.refresh-btn { padding: 10px 20px; border-radius: 8px; border: none; background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; cursor: pointer; font-size: 14px; font-weight: 600; transition: transform 0.2s; }
+.refresh-btn:hover { transform: scale(1.05); }
+.pulse { animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+.chart-section { padding: 20px 32px; }
+.chart-container { background: #1e293b; border-radius: 12px; padding: 24px; }
+.bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 200px; margin-top: 16px; }
+.bar-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bar { width: 100%; border-radius: 4px 4px 0 0; min-height: 4px; transition: height 0.5s; }
+.bar.green { background: linear-gradient(to top, #059669, #34d399); }
+.bar.yellow { background: linear-gradient(to top, #d97706, #fbbf24); }
+.bar-label { font-size: 9px; color: #64748b; text-align: center; writing-mode: vertical-rl; max-height: 80px; overflow: hidden; }
+.summary-section { padding: 0 32px 32px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.summary-card { background: #1e293b; border-radius: 12px; padding: 20px; }
+.summary-card h3 { font-size: 16px; margin-bottom: 12px; color: #f8fafc; }
+.tip-item { padding: 8px 0; border-bottom: 1px solid #293548; font-size: 13px; color: #cbd5e1; }
+.tip-item:last-child { border-bottom: none; }
+.copy-btn { padding: 6px 12px; border-radius: 6px; border: 1px solid #475569; background: transparent; color: #94a3b8; cursor: pointer; font-size: 12px; }
+.copy-btn:hover { background: #334155; }
+@media (max-width: 768px) {
+  .summary-section { grid-template-columns: 1fr; }
+  .stats-bar { flex-direction: column; }
+  .controls { flex-direction: column; }
+  .search-box { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>纖體食驗室 越南語招聘貼文監控</h1>
+  <p>Facebook 社團發文狀態追蹤 | 最後更新：<span id="lastUpdate"></span></p>
+</div>
+
+<div class="stats-bar">
+  <div class="stat-card"><div class="num blue" id="totalCount">24</div><div class="label">總發文數</div></div>
+  <div class="stat-card"><div class="num green" id="publishedCount">0</div><div class="label">已發布</div></div>
+  <div class="stat-card"><div class="num yellow" id="pendingCount">0</div><div class="label">審查中</div></div>
+  <div class="stat-card"><div class="num red" id="rejectedCount">0</div><div class="label">被拒絕</div></div>
+  <div class="stat-card"><div class="num purple" id="totalReach">0</div><div class="label">總觸及人數(萬)</div></div>
+</div>
+
+<div class="controls">
+  <button class="filter-btn active" onclick="filterTable('all')">全部</button>
+  <button class="filter-btn" onclick="filterTable('published')">已發布</button>
+  <button class="filter-btn" onclick="filterTable('pending')">審查中</button>
+  <button class="filter-btn" onclick="filterTable('rejected')">被拒絕</button>
+  <input type="text" class="search-box" placeholder="搜尋社團名稱..." oninput="searchTable(this.value)">
+  <button class="refresh-btn" onclick="refreshData()">重新整理</button>
+</div>
+
+<div class="table-wrap">
+  <table id="postTable">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>社團名稱</th>
+        <th>地區</th>
+        <th>成員數</th>
+        <th>狀態</th>
+        <th>發文時間</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<div class="chart-section">
+  <div class="chart-container">
+    <h3>各社團成員數分布</h3>
+    <div class="bar-chart" id="barChart"></div>
+  </div>
+</div>
+
+<div class="summary-section">
+  <div class="summary-card">
+    <h3>操作建議</h3>
+    <div class="tip-item">1. 審查中的貼文通常需要 1-24 小時等待管理員批准</div>
+    <div class="tip-item">2. 如果貼文被拒絕，可以嘗試修改內容後重新發布</div>
+    <div class="tip-item">3. 已直接發布的社團效果最好，建議優先關注互動</div>
+    <div class="tip-item">4. 定期檢查 Messenger 訊息，有人可能直接私訊詢問</div>
+    <div class="tip-item">5. 建議每隔幾天在高互動社團再發一次更新貼文</div>
+  </div>
+  <div class="summary-card">
+    <h3>聯絡資訊快速複製</h3>
+    <div class="tip-item">
+      店名：纖體食驗室<br>
+      電話：0915-888-927<br>
+      地址：泰山區楓江路40之2號
+      <br><br>
+      <button class="copy-btn" onclick="copyInfo()">複製聯絡資訊</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var posts = [
+  { id: 1, name: "Người Việt Nam Tại Đài Loan", region: "全台", members: 308000, status: "published", url: "https://www.facebook.com/groups/868129800013653/", time: "較早" },
+  { id: 2, name: "Hội Người Việt Nam Tại Đài Loan - TaiWan", region: "全台", members: 241000, status: "published", url: "https://www.facebook.com/groups/909253769141349/", time: "較早" },
+  { id: 3, name: "CỘNG ĐỒNG NGƯỜI VIỆT TẠI ĐÀI LOAN", region: "全台", members: 144000, status: "pending", url: "https://www.facebook.com/groups/1168881914101046/", time: "較早" },
+  { id: 4, name: "Hội Người Việt Nam Tại Đài Loan ~ Tai Wan", region: "全台", members: 132000, status: "published", url: "https://www.facebook.com/groups/909253769141349/", time: "較早" },
+  { id: 5, name: "Nhóm Chợ Người Việt Nam Tại Đài Loan", region: "全台", members: 280000, status: "pending", url: "#", time: "較早" },
+  { id: 6, name: "Cộng Đồng Người Việt Nam tại Đài Loan", region: "全台", members: 100000, status: "pending", url: "#", time: "較早" },
+  { id: 7, name: "Cộng Đồng Người Việt Nam Lớn Nhất Tại Đài Loan", region: "全台", members: 193000, status: "published", url: "#", time: "較早" },
+  { id: 8, name: "HỘI NGƯỜI VIỆT NAM TẠI ĐÀI LOAN (TaiWan)", region: "全台", members: 81000, status: "published", url: "#", time: "較早" },
+  { id: 9, name: "Cộng Đồng Người Việt Tại Đài Loan", region: "全台", members: 111000, status: "published", url: "https://www.facebook.com/groups/280652256006080/", time: "較早" },
+  { id: 10, name: "Hội người Việt tại Đài Trung", region: "台中", members: 11000, status: "published", url: "#", time: "較早" },
+  { id: 11, name: "Hội Người Việt Nam Tại Đài Bắc-Đài Loan", region: "台北", members: 68000, status: "published", url: "#", time: "較早" },
+  { id: 12, name: "Hội tìm việc làm thêm tại Đài Bắc Đài Loan", region: "台北", members: 45000, status: "pending", url: "https://www.facebook.com/groups/460707001043116/", time: "今天" },
+  { id: 13, name: "Cộng Đồng Người Việt tại Đài Bắc - Đài Loan (Taipei)", region: "台北", members: 139000, status: "pending", url: "https://www.facebook.com/groups/776228297195931/", time: "今天" },
+  { id: 14, name: "Hội Lưu Vong Tìm Việc Làm Tại Đài Loan - Taiwan", region: "全台", members: 69000, status: "pending", url: "https://www.facebook.com/groups/1479386148795511/", time: "今天" },
+  { id: 15, name: "Cộng đồng người việt tại Đài trung Đài Loan", region: "台中", members: 83000, status: "published", url: "https://www.facebook.com/groups/2403408313146237/", time: "今天" },
+  { id: 16, name: "hội người tìm kiếm việc làm tại đài trung", region: "台中", members: 40000, status: "published", url: "https://www.facebook.com/groups/267134665938365/", time: "今天" },
+  { id: 17, name: "Việc Làm Thêm Đài Trung", region: "台中", members: 95000, status: "published", url: "https://www.facebook.com/groups/4776982772336655/", time: "今天" },
+  { id: 18, name: "Nhóm Tìm Kiếm Việc Làm BHP tại Đài Loan", region: "全台", members: 26000, status: "published", url: "https://www.facebook.com/groups/1013195289508565/", time: "今天" },
+  { id: 19, name: "Hội Tìm Việc Làm Tại Đài Loan", region: "全台", members: 41000, status: "pending", url: "https://www.facebook.com/groups/309597839493632/", time: "今天" },
+  { id: 20, name: "Hội Người Việt Nam Tại Đài Bắc - Tân Bắc Đài Loan", region: "台北/新北", members: 75000, status: "published", url: "https://www.facebook.com/groups/418570688188646/", time: "今天" },
+  { id: 21, name: "Hội Người Việt Nam Ở Đài Bắc Đài Loan", region: "台北", members: 33000, status: "published", url: "https://www.facebook.com/groups/174801890050542/", time: "今天" },
+  { id: 22, name: "Việc làm Đài Bắc Tân Bắc. Tamsui. Xinzhoang", region: "台北/新北", members: 24000, status: "published", url: "https://www.facebook.com/groups/1132897571470508/", time: "今天" },
+  { id: 23, name: "Hội Người Việt Nam Tại Cao Hùng - Đài Loan!", region: "高雄", members: 43000, status: "published", url: "https://www.facebook.com/groups/1103270077364593/", time: "今天" },
+  { id: 24, name: "Đài Nam - Cao Hùng - Kết Nối", region: "台南/高雄", members: 1223, status: "published", url: "https://www.facebook.com/groups/1857726494819029/", time: "今天" }
+];
+
+function renderTable(data) {
+  var tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+  data.forEach(function(p) {
+    var statusClass = 'status-' + p.status;
+    var statusText = p.status === 'published' ? '已發布' : p.status === 'pending' ? '審查中' : p.status === 'rejected' ? '被拒絕' : '未知';
+    var membersText = p.members >= 10000 ? (p.members / 10000).toFixed(1) + '萬' : p.members.toLocaleString();
+    var row = '<tr data-status="' + p.status + '">' +
+      '<td>' + p.id + '</td>' +
+      '<td><a class="group-link" href="' + p.url + '" target="_blank">' + p.name + '</a></td>' +
+      '<td><span class="region-tag">' + p.region + '</span></td>' +
+      '<td class="members">' + membersText + '</td>' +
+      '<td><span class="status-badge ' + statusClass + '">' + statusText + '</span></td>' +
+      '<td class="timestamp">' + p.time + '</td>' +
+      '<td><a href="' + p.url + '" target="_blank" style="color:#60a5fa;font-size:12px;">前往查看</a></td>' +
+      '</tr>';
+    tbody.innerHTML += row;
+  });
+}
+
+function updateStats() {
+  var published = posts.filter(function(p) { return p.status === 'published'; }).length;
+  var pending = posts.filter(function(p) { return p.status === 'pending'; }).length;
+  var rejected = posts.filter(function(p) { return p.status === 'rejected'; }).length;
+  var totalMembers = posts.reduce(function(s, p) { return s + p.members; }, 0);
+  document.getElementById('totalCount').textContent = posts.length;
+  document.getElementById('publishedCount').textContent = published;
+  document.getElementById('pendingCount').textContent = pending;
+  document.getElementById('rejectedCount').textContent = rejected;
+  document.getElementById('totalReach').textContent = (totalMembers / 10000).toFixed(0);
+}
+
+function renderChart() {
+  var chart = document.getElementById('barChart');
+  chart.innerHTML = '';
+  var maxMembers = Math.max.apply(null, posts.map(function(p) { return p.members; }));
+  posts.forEach(function(p) {
+    var height = Math.max(4, (p.members / maxMembers) * 180);
+    var colorClass = p.status === 'published' ? 'green' : 'yellow';
+    var item = document.createElement('div');
+    item.className = 'bar-item';
+    item.innerHTML = '<div class="bar ' + colorClass + '" style="height:' + height + 'px" title="' + p.name + ': ' + p.members.toLocaleString() + '人"></div>' +
+      '<div class="bar-label">' + p.id + '</div>';
+    chart.appendChild(item);
+  });
+}
+
+function filterTable(status) {
+  document.querySelectorAll('.filter-btn').forEach(function(b) { b.classList.remove('active'); });
+  event.target.classList.add('active');
+  if (status === 'all') {
+    renderTable(posts);
+  } else {
+    renderTable(posts.filter(function(p) { return p.status === status; }));
+  }
+}
+
+function searchTable(query) {
+  query = query.toLowerCase();
+  renderTable(posts.filter(function(p) {
+    return p.name.toLowerCase().includes(query) || p.region.includes(query);
+  }));
+}
+
+function refreshData() {
+  document.getElementById('lastUpdate').textContent = new Date().toLocaleString('zh-TW');
+  updateStats();
+  renderTable(posts);
+  renderChart();
+}
+
+function copyInfo() {
+  var info = "纖體食驗室\n電話：0915-888-927\n地址：新北市泰山區楓江路40之2號";
+  navigator.clipboard.writeText(info).then(function() {
+    alert('已複製聯絡資訊！');
+  });
+}
+
+// Initialize
+document.getElementById('lastUpdate').textContent = new Date().toLocaleString('zh-TW');
+updateStats();
+renderTable(posts);
+renderChart();
+
+// Auto refresh every 5 minutes
+setInterval(function() {
+  document.getElementById('lastUpdate').textContent = new Date().toLocaleString('zh-TW');
+}, 300000);
+</script>
+
+</body>
+</html>
